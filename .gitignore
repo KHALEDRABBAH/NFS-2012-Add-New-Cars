@@ -1,0 +1,35 @@
+# Never commit proprietary EA / Criterion game files or binaries
+*.BNDL
+*.bndl
+*.exe
+*.dll
+*.asi
+*.asi.disabled
+*.SPS
+*.sps
+*.VP6
+*.vp6
+*.DAT
+*.dat
+*.NFS13Save
+*.dmp
+*.log
+*.mp4
+*.bak
+*.orig
+
+# Local backups & tooling
+Backups/
+Downloaded_Mods/
+GameRoot_Hooks_Backup/
+_TuningTools/
+ReShade/
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+*.tmp
