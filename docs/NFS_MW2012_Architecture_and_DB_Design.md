@@ -265,3 +265,27 @@ flowchart LR
 | 🟢 **آمن 100%** | `HAWAII/GLOBALRESOURCES.BNDL`, `UI/LANGUAGE/0001.BNDL`, `UI/IMAGES/STREAMED/*.BNDL` | تكستشرز العالم + أسماء العربيات والماركات الحقيقية (`UTF-16LE` In-Place) + أيقونات شارات الحزم (`32×32 RGBA8888`, مثل `2092095.BNDL` شارة `KR`). | دايماً احتفظ بنسخة `.orig` وتأكد من هيدر `bnd2` (`hdr[2]=hdr[6]=hdr[7]=hdr[8]=len`). |
 | 🟢 **مثبت وناجح 100%!** | `VEHICLES/VEH_<ID>_HI/LO.BNDL` + `VEHICLELIST.BNDL` | **إضافة 6 عربيات Add-on حقيقية على الـ 6 Cut Slots** (`1085448`, `1097663`, `1160687`, `1097968`, `1085089`, `1644846`) بمواصفات وفيزياء `HandlingBehaviour` مستقلة بدون استبدال أي عربية من الـ 93 عربية الرسمية بتاعة EA. | يجب تطبيق القوانين الخمسة (5 جذور + `SAME_RID_DIFF_DATA = 0` بما فيها `HandlingBehaviour` + تحديث نصوص `0x501` للـ `0x0b3` + فرز المجموعات الـ 4 + رصّ `sec0/sec1` + `delta = 0`). |
 | 🟢 **مُطبَّق ومُتحقَّق 100% (Exp #12)** | `GAMELOGIC/GAMEPLAY.BNDL` (`GP[53]`, `GP[95]`, `GP[138]`, `GP[158]`, `GP[279]`) + `HAWAII/TRIGGERS.BNDL` | حزمة `KR ADD-ON PACK` (`Pack[5]` + شارة `KR` الحمراء) + إدراج الـ 6 عربيات في **`EASYDRIVE → CHANGE CAR`** + **18 موقع Jackspot حقيقي** في Fairhaven + **8 سباقات/عربية (`RACES`)** وفتح التطويرات (`CUSTOMIZE CAR`). | يتطلب **Serializers كاملة** تم التحقق من مطابقتها **100.000% بايت ببايت في Round-Trip** على كل جدول وعلى الـ Spatial Grid (`437,680 B`) قبل أي تعديل. |
+
+---
+
+## 8. هندسة الذاكرة الحية وقت التشغيل (Runtime Memory Breakthrough — Exp #13 → Exp #14e)
+
+### 8.1 كسر قيد الـ 185 Jackspot في `HSMBehaviourCarSwapLogic` (`vtable = 0x00fdb4c8`)
+- يُنشأ الكائن عند **`0x0077f79c`** داخل `"Gameplay"` heap بحجم ثابت **`sizeof = 0x74D0`** (`29,904 B`):
+  - `+0x50 .. +0x73EF`: مصفوفة مدمجة `SpotEntry m_spots[185]` (عرض كل عنصر `0xA0 = 160 B`).
+  - `+0x73F0`: `m_spotCount` (عدد الـ Jackspots الفعلي + 1 sentinel).
+  - `+0x7400 .. +0x7417`: مصفوفات `BadgeIds` و `GamePackImageIds`.
+  - `+0x74B4`: `m_realCount` (عدد الـ Jackspots الفعلي).
+- بما أن اللعبة الأصلية + 4 حزم DLC تستهلك `183 + 1 = 184` خانة، تبقى **خانة واحدة فقط**!
+- **الحل المفتوح المصدر ([`asi/KR_JackspotLimitFix.c`](../asi/KR_JackspotLimitFix.c)):** يتحقق ذرياً من **كل `226/226` تعليمة** في الرام ويضيف `+0x4000` لكل الإزاحات (`0x74D0 → 0xB4D0`)، مما يفتح حتى **`286` Jackspot فعلي (`34` عربية Add-on × 3)** بدون أي تعديل لملف `NFS13.exe` على الهارد!
+
+### 8.2 فلتر الخريطة الكاملة (`LiveMapManager 0x00817500` & `CollectablesManager`)
+- دالة `LiveMapManager` (`0x00817e50..0x00817ea0`) ترسم أيقونات `MAP → JACK SPOTS` عبر `TriggersManager` (`0x10edaf0`) بالفلترة على `BoxTrigger.u[4] & 0xFF`:
+  - `0x3c` (عربيات اللعبة الأساسية: يتجاهل أي عربية `IsDLC == True` عند `0x008176d7`).
+  - `0x42` (DLC1), `0x45` (DLC2), `0x4b` (DLC3), **`0x4e` (DLC4 — `0x00817ea0`)**.
+- ضبط `w8` في `HAWAII/TRIGGERS.BNDL` على **`0x2004e`** (مطابقاً لـ `Pack[5].w[10] = 0x10004` → bucket `0x15` في `0x006fa600`) يُظهر كل الـ 18 Jackspot فوراً على الخريطة الكاملة والـ Minimap ويفعّل `IsSwapSpotFound` (`0x006fd0a0`) تلقائياً!
+
+### 8.3 قواعد التوزيع المكاني النظيف وتوافق `ReShade`
+- **نقاط الطرق المفتوحة (`TRIGGERS.BNDL` Section 3 / `S3`):** تحتوي على `2,518` نقطة **`type = 0x10204`** (`32 B`: `pos_xyz, id, type, fwd_xyz`) وهي نقاط الـ Car Respawn الرسمية لـ Criterion في منتصف الشوارع العامة المستوية — مثالية تماماً لوضع الـ Jackspots بدون أعمدة كباري أو بوابات `RESTRICTED AREA`.
+- **تشفير أسماء الأحياء (`UI/LANGUAGE/0001.BNDL`):** جدول المؤشرات عند `off_off = 49744` عبارة عن **أزواج 8 بايت `(byte_offset, char_length)`** لنصوص `UTF-16LE`. يجب منع تكرار **الاسم النصي النهائي للحي** وليس فقط الـ `District ID` الرقمي.
+- **منع تعارض Loader Lock (`ReShade` + `EA App Overlay`):** إعادة تسمية ReShade من `dxgi.dll` إلى **`d3d11.dll`** مع إبقاء Ultimate ASI Loader كـ **`dinput8.dll`** يمنع تعليق `NFS13.exe` عند `39 MB` نهائياً.

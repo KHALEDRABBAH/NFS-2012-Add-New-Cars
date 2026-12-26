@@ -1,0 +1,358 @@
+/*
+ * KR_JackspotLimitFix.asi — Open-Source Runtime Expansion for NFS: Most Wanted (2012) v1.5.0.0
+ *
+ * Root Cause (reverse-engineered from HSMBehaviourCarSwapLogic, vtable 0x00fdb4c8):
+ *   EA hardcoded an inline array SpotEntry m_spots[185] (stride 0xA0 = 160 bytes)
+ *   at +0x50..+0x73EF inside HSMBehaviourCarSwapLogic (sizeof = 0x74D0 bytes).
+ *   Vanilla + all 4 official EA DLCs use 183 real Jackspots + 1 zero-initialized
+ *   sentinel at [m_count] = 184 slots, leaving literally 1 free slot ([183]).
+ *   - 184 spots: fits with 0 bytes spare (works cleanly!)
+ *   - 185 spots: sentinel overwrites m_spotCount (+0x73F0) & trailing fields (+0x73F0..+0x748F)
+ *   - 186 spots: overflows 0x74D0 -> corrupts "Gameplay" heap (crash 0x00cbd2c2)
+ *   - 189+ spots: smashes adjacent HSM/heap objects (crash 0x00775ce3 / 0x00cbd2c2)
+ *
+ * Fix (100% in-memory, zero edits to NFS13.exe on disk, zero DRM interaction):
+ *   Waits until NFS13.exe finishes unpacking in memory, verifies ALL 226 exact
+ *   instruction immediates/displacements before writing a single byte (all-or-nothing),
+ *   expands sizeof(HSMBehaviourCarSwapLogic) from 0x74D0 -> 0xB4D0 (+0x4000,
+ *   supporting up to 286 real Jackspots + 1 sentinel), and shifts
+ *   every verified trailing member offset (0x73A0, 0x73F0..0x74CC) by +0x4000.
+ */
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#define DELTA 0x4000u
+#define NUM_PATCHES 226
+
+typedef struct {
+    unsigned int addr;
+    unsigned int expected;
+} PatchSite;
+
+static const PatchSite g_patches[NUM_PATCHES] = {
+    { 0x0073B6ABu, 0x74A0u },
+    { 0x0073B952u, 0x74A0u },
+    { 0x0073B95Bu, 0x74C8u },
+    { 0x007425D5u, 0x7428u },
+    { 0x007425DFu, 0x7450u },
+    { 0x007425E7u, 0x7424u },
+    { 0x0074260Bu, 0x7428u },
+    { 0x0074261Bu, 0x7450u },
+    { 0x00742626u, 0x7424u },
+    { 0x00742646u, 0x7428u },
+    { 0x00742651u, 0x7450u },
+    { 0x0074265Cu, 0x7424u },
+    { 0x007426A8u, 0x73F0u },
+    { 0x007426CCu, 0x73F0u },
+    { 0x007426E4u, 0x73F0u },
+    { 0x007426FCu, 0x73F0u },
+    { 0x00747AB5u, 0x73F0u },
+    { 0x00747ABBu, 0x7408u },
+    { 0x00747AC1u, 0x74A0u },
+    { 0x00747ACDu, 0x7420u },
+    { 0x00747AD3u, 0x7424u },
+    { 0x00747ADCu, 0x7428u },
+    { 0x00747AE2u, 0x742Cu },
+    { 0x00747AECu, 0x7430u },
+    { 0x00747AF3u, 0x7440u },
+    { 0x00747AF9u, 0x7450u },
+    { 0x00747AFFu, 0x7454u },
+    { 0x00747B05u, 0x7458u },
+    { 0x00747B0Bu, 0x745Cu },
+    { 0x00747B18u, 0x74C4u },
+    { 0x00747B1Fu, 0x74C6u },
+    { 0x00747B26u, 0x74B0u },
+    { 0x00747B2Cu, 0x74BCu },
+    { 0x00747B63u, 0x74ACu },
+    { 0x00747C63u, 0x73A0u },
+    { 0x00747C72u, 0x73A0u },
+    { 0x00747D73u, 0x73F0u },
+    { 0x00747D79u, 0x74B4u },
+    { 0x00747D7Fu, 0x73F0u },
+    { 0x00747D93u, 0x73A0u },
+    { 0x00747DF3u, 0x73F0u },
+    { 0x00747E53u, 0x73F0u },
+    { 0x00753C36u, 0x73F0u },
+    { 0x00758BA9u, 0x74C5u },
+    { 0x00758BAFu, 0x74A4u },
+    { 0x00758BB5u, 0x73F0u },
+    { 0x00758BBBu, 0x74B8u },
+    { 0x00758BC5u, 0x74C9u },
+    { 0x00758BCBu, 0x7408u },
+    { 0x00758BD1u, 0x7414u },
+    { 0x00758BD8u, 0x74C7u },
+    { 0x00758C33u, 0x74D0u },
+    { 0x00758C5Bu, 0x74C6u },
+    { 0x00758C89u, 0x74C7u },
+    { 0x00758F5Cu, 0x74A8u },
+    { 0x00758F62u, 0x74A4u },
+    { 0x00758F74u, 0x7428u },
+    { 0x00758F84u, 0x7450u },
+    { 0x00758F8Fu, 0x7424u },
+    { 0x0075901Fu, 0x7428u },
+    { 0x00759029u, 0x7454u },
+    { 0x00759031u, 0x7424u },
+    { 0x00759045u, 0x7450u },
+    { 0x00759050u, 0x7424u },
+    { 0x007590A8u, 0x7428u },
+    { 0x007590B2u, 0x7450u },
+    { 0x007590BAu, 0x7424u },
+    { 0x007590EEu, 0x74A4u },
+    { 0x0075910Du, 0x742Cu },
+    { 0x00759117u, 0x7460u },
+    { 0x00759130u, 0x7428u },
+    { 0x0075915Du, 0x745Cu },
+    { 0x0075919Du, 0x745Cu },
+    { 0x007591C9u, 0x745Cu },
+    { 0x007591F0u, 0x745Cu },
+    { 0x00759246u, 0x745Cu },
+    { 0x007592A8u, 0x73F0u },
+    { 0x007592DCu, 0x73F0u },
+    { 0x00759361u, 0x74C4u },
+    { 0x00759456u, 0x73F0u },
+    { 0x0075D566u, 0x74CAu },
+    { 0x0075D59Au, 0x74C4u },
+    { 0x0075D61Au, 0x74C6u },
+    { 0x0075D687u, 0x7428u },
+    { 0x0075D6ADu, 0x74C6u },
+    { 0x0075D6B3u, 0x74B0u },
+    { 0x0075D6BFu, 0x74B0u },
+    { 0x0075D6CFu, 0x74B0u },
+    { 0x0075D6D8u, 0x74B0u },
+    { 0x0075D7D8u, 0x74A0u },
+    { 0x0075D7E5u, 0x74B0u },
+    { 0x0075D7ECu, 0x74A0u },
+    { 0x0075D80Eu, 0x74B8u },
+    { 0x0075D8ABu, 0x74B8u },
+    { 0x0075D8B9u, 0x74B8u },
+    { 0x0075F3C1u, 0x74B4u },
+    { 0x0075F3F1u, 0x74B4u },
+    { 0x0075F3F7u, 0x7420u },
+    { 0x0075F400u, 0x7424u },
+    { 0x0075F40Au, 0x7430u },
+    { 0x0075F411u, 0x7440u },
+    { 0x0075F41Cu, 0x7428u },
+    { 0x0075F426u, 0x7450u },
+    { 0x0075F42Cu, 0x7454u },
+    { 0x0075F432u, 0x7458u },
+    { 0x0075F438u, 0x745Cu },
+    { 0x0075F440u, 0x742Cu },
+    { 0x0075F47Cu, 0x7428u },
+    { 0x0075F482u, 0x7420u },
+    { 0x0075F4A5u, 0x74A4u },
+    { 0x0075F4B8u, 0x742Cu },
+    { 0x007616E0u, 0x74CCu },
+    { 0x00761740u, 0x73F0u },
+    { 0x00761779u, 0x7408u },
+    { 0x0076177Fu, 0x7414u },
+    { 0x007617FAu, 0x7408u },
+    { 0x00761801u, 0x7400u },
+    { 0x0076180Cu, 0x7408u },
+    { 0x00761859u, 0x7414u },
+    { 0x00761860u, 0x740Cu },
+    { 0x00761866u, 0x7414u },
+    { 0x0076198Du, 0x74C9u },
+    { 0x00761A42u, 0x7420u },
+    { 0x00761A4Fu, 0x742Cu },
+    { 0x00761A58u, 0x7424u },
+    { 0x00761A64u, 0x7430u },
+    { 0x00761A6Bu, 0x7440u },
+    { 0x00761A71u, 0x7450u },
+    { 0x00761A77u, 0x7454u },
+    { 0x00761A7Du, 0x7458u },
+    { 0x00761A83u, 0x745Cu },
+    { 0x00761A89u, 0x7428u },
+    { 0x00761A92u, 0x7458u },
+    { 0x00761AA8u, 0x74B8u },
+    { 0x00761AC5u, 0x74B8u },
+    { 0x00761B60u, 0x74C9u },
+    { 0x00761B70u, 0x74C9u },
+    { 0x00761B82u, 0x73F0u },
+    { 0x00761BB7u, 0x73F0u },
+    { 0x00761C59u, 0x7420u },
+    { 0x00761C62u, 0x7424u },
+    { 0x00761C6Bu, 0x742Cu },
+    { 0x00761C77u, 0x7430u },
+    { 0x00761C7Eu, 0x7440u },
+    { 0x00761C84u, 0x7450u },
+    { 0x00761C8Au, 0x7454u },
+    { 0x00761C94u, 0x7458u },
+    { 0x00761C9Au, 0x745Cu },
+    { 0x00761CA0u, 0x7428u },
+    { 0x00761CA9u, 0x7458u },
+    { 0x00761CC0u, 0x73F0u },
+    { 0x00761CEAu, 0x73F0u },
+    { 0x00761D1Du, 0x74BCu },
+    { 0x00761D24u, 0x73F0u },
+    { 0x00761D45u, 0x74BCu },
+    { 0x00761D4Eu, 0x73F0u },
+    { 0x00761D54u, 0x74BCu },
+    { 0x00761D82u, 0x74C8u },
+    { 0x00761DC4u, 0x74CBu },
+    { 0x00761DD1u, 0x74CCu },
+    { 0x00761DD8u, 0x74CBu },
+    { 0x00761DDEu, 0x74A0u },
+    { 0x00761DE8u, 0x74C8u },
+    { 0x00761DFAu, 0x74CAu },
+    { 0x00761E06u, 0x74C8u },
+    { 0x00761E1Au, 0x74CAu },
+    { 0x00761E75u, 0x74C5u },
+    { 0x00761E95u, 0x74ACu },
+    { 0x00761EAFu, 0x74C6u },
+    { 0x00761EC6u, 0x74A0u },
+    { 0x00761EE8u, 0x74C4u },
+    { 0x00761EF5u, 0x742Cu },
+    { 0x00761F15u, 0x742Cu },
+    { 0x00761F46u, 0x74A0u },
+    { 0x00761F55u, 0x7428u },
+    { 0x00761F83u, 0x745Cu },
+    { 0x00761FA1u, 0x74A0u },
+    { 0x00761FD2u, 0x7428u },
+    { 0x00761FF9u, 0x7428u },
+    { 0x0076205Bu, 0x7428u },
+    { 0x007620AAu, 0x7428u },
+    { 0x007620E2u, 0x7460u },
+    { 0x007620EDu, 0x7470u },
+    { 0x007620F8u, 0x7480u },
+    { 0x00762103u, 0x7490u },
+    { 0x0076212Cu, 0x7420u },
+    { 0x00762144u, 0x7420u },
+    { 0x00762164u, 0x745Cu },
+    { 0x007621BDu, 0x74A0u },
+    { 0x007621F6u, 0x7420u },
+    { 0x00762211u, 0x74A0u },
+    { 0x00762226u, 0x7458u },
+    { 0x00762250u, 0x74C7u },
+    { 0x007622EFu, 0x74A0u },
+    { 0x0076230Du, 0x7428u },
+    { 0x0076231Au, 0x7458u },
+    { 0x00762355u, 0x7428u },
+    { 0x00762394u, 0x7428u },
+    { 0x0076245Fu, 0x74A0u },
+    { 0x007624A0u, 0x7420u },
+    { 0x007624E6u, 0x745Cu },
+    { 0x00762527u, 0x7420u },
+    { 0x00762547u, 0x745Cu },
+    { 0x00762552u, 0x74A8u },
+    { 0x0076256Eu, 0x7428u },
+    { 0x00762574u, 0x74A8u },
+    { 0x007625B0u, 0x74C9u },
+    { 0x007625B7u, 0x74A0u },
+    { 0x007625C1u, 0x74A0u },
+    { 0x007625CAu, 0x74C8u },
+    { 0x0076260Eu, 0x74ACu },
+    { 0x00762619u, 0x74C5u },
+    { 0x00764D92u, 0x74B0u },
+    { 0x00766322u, 0x73A0u },
+    { 0x00766332u, 0x73A0u },
+    { 0x00766341u, 0x73A0u },
+    { 0x00766352u, 0x73A0u },
+    { 0x00768572u, 0x7408u },
+    { 0x00768586u, 0x7408u },
+    { 0x007685A2u, 0x7414u },
+    { 0x007685B6u, 0x7414u },
+    { 0x00769FF7u, 0x7400u },
+    { 0x0076A00Bu, 0x7400u },
+    { 0x0076A027u, 0x740Cu },
+    { 0x0076A03Bu, 0x740Cu },
+    { 0x0077F79Du, 0x74D0u }
+};
+
+static void write_log(const char *msg) {
+    HANDLE h = CreateFileA("scripts\\KR_JackspotLimitFix.log",
+                           FILE_APPEND_DATA, FILE_SHARE_READ, NULL,
+                           OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        DWORD len = 0;
+        while (msg[len]) len++;
+        WriteFile(h, msg, len, &written, NULL);
+        CloseHandle(h);
+    }
+}
+
+static void format_hex(char *dst, unsigned int v) {
+    static const char hex[] = "0123456789ABCDEF";
+    int i;
+    for (i = 7; i >= 0; i--) {
+        dst[i] = hex[v & 0xF];
+        v >>= 4;
+    }
+}
+
+static DWORD WINAPI PatchThread(LPVOID param) {
+    int tries;
+    int i;
+    int ok = 1;
+    DWORD oldProt = 0;
+    char buf[160];
+    (void)param;
+
+    /* Wait until EA executable unpacks (poll core signature sites up to 30s) */
+    for (tries = 0; tries < 1500; tries++) {
+        if (*(volatile unsigned int *)0x0077F79Du == 0x74D0u &&
+            *(volatile unsigned int *)0x00758C33u == 0x74D0u &&
+            *(volatile unsigned int *)0x00747D93u == 0x73A0u &&
+            *(volatile unsigned int *)0x00747AB5u == 0x73F0u) {
+            break;
+        }
+        Sleep(20);
+    }
+
+    if (tries >= 1500) {
+        write_log("[KR_JackspotLimitFix] TIMEOUT waiting for unpacked NFS13.exe v1.5.0.0\r\n");
+        return 1;
+    }
+
+    /* Brief settle to ensure entire .text section is decrypted & readable */
+    Sleep(50);
+
+    /* Phase 1: Strictly verify ALL 226/226 sites BEFORE modifying a single byte! */
+    for (i = 0; i < NUM_PATCHES; i++) {
+        unsigned int cur = *(volatile unsigned int *)g_patches[i].addr;
+        if (cur != g_patches[i].expected) {
+            ok = 0;
+            lstrcpyA(buf, "[KR_JackspotLimitFix] MISMATCH at 0x00000000 got 0x00000000 exp 0x00000000\r\n");
+            format_hex(buf + 36, g_patches[i].addr);
+            format_hex(buf + 51, cur);
+            format_hex(buf + 66, g_patches[i].expected);
+            write_log(buf);
+        }
+    }
+
+    if (!ok) {
+        write_log("[KR_JackspotLimitFix] ABORTED: zero bytes patched due to mismatch.\r\n");
+        return 2;
+    }
+
+    /* Phase 2: Atomic per-site +0x4000 relocation (0x74D0 -> 0xB4D0) */
+    for (i = 0; i < NUM_PATCHES; i++) {
+        void *page = (void *)g_patches[i].addr;
+        if (!VirtualProtect(page, 4, PAGE_EXECUTE_READWRITE, &oldProt)) {
+            write_log("[KR_JackspotLimitFix] VirtualProtect failed!\r\n");
+            return 3;
+        }
+        *(unsigned int *)page = g_patches[i].expected + DELTA;
+        VirtualProtect(page, 4, oldProt, &oldProt);
+    }
+
+    FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+    write_log("[KR_JackspotLimitFix] OK: 226/226 verified & patched (+0x4000 -> sizeof=0xB4D0, max 286 Jackspots!)\r\n");
+    return 0;
+}
+
+BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved) {
+    (void)reserved;
+    if (reason == DLL_PROCESS_ATTACH) {
+        HANDLE h0;
+        DisableThreadLibraryCalls(hinst);
+        h0 = CreateFileA("scripts\\KR_JackspotLimitFix.log",
+                         GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                         CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h0 != INVALID_HANDLE_VALUE) CloseHandle(h0);
+        write_log("[KR_JackspotLimitFix] Loaded into NFS13.exe!\r\n");
+        CreateThread(NULL, 0, PatchThread, NULL, 0, NULL);
+    }
+    return TRUE;
+}
