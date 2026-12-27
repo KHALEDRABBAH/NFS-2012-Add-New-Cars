@@ -339,6 +339,108 @@ static DWORD WINAPI PatchThread(LPVOID param) {
 
     FlushInstructionCache(GetCurrentProcess(), NULL, 0);
     write_log("[KR_JackspotLimitFix] OK: 226/226 verified & patched (+0x4000 -> sizeof=0xB4D0, max 286 Jackspots!)\r\n");
+
+    /* Phase 3: Show white KR badge (2092095.BNDL -> "DLC5" in UIImagePalette 2137008)
+     * ONLY for KR ADD-ON PACK (PackID == 2199999 / 0x002191BF) while keeping
+     * Pack[5].Release == 4 on disk (ZERO 5-slot array overflows like 0x006F32E1!).
+     * EA vanilla + DLC1-4 cars keep their exact official EA badges untouched. */
+    {
+        typedef struct {
+            unsigned int addr;
+            unsigned char exp[5];
+            unsigned char is_edx_esi; /* 1: [edx+esi+0x28]->edx; 0: [ecx+eax+0x28]->ecx */
+        } BadgeSite;
+        static const BadgeSite sites[5] = {
+            { 0x007037C8u, { 0x0F, 0xBF, 0x54, 0x32, 0x28 }, 1 },
+            { 0x007EFC62u, { 0x0F, 0xBF, 0x4C, 0x01, 0x28 }, 0 },
+            { 0x007EFF82u, { 0x0F, 0xBF, 0x4C, 0x01, 0x28 }, 0 },
+            { 0x007F017Eu, { 0x0F, 0xBF, 0x4C, 0x01, 0x28 }, 0 },
+            { 0x007F0469u, { 0x0F, 0xBF, 0x4C, 0x01, 0x28 }, 0 }
+        };
+        int all_ok = 1, k, j;
+        for (k = 0; k < 5; k++) {
+            for (j = 0; j < 5; j++) {
+                if (((volatile unsigned char *)sites[k].addr)[j] != sites[k].exp[j]) all_ok = 0;
+            }
+        }
+        if (all_ok) {
+            unsigned char *cave = (unsigned char *)VirtualAlloc(NULL, 256, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+            if (cave) {
+                DWORD op = 0;
+                for (k = 0; k < 5; k++) {
+                    unsigned char *c = cave + k * 0x20;
+                    unsigned char *p = (unsigned char *)sites[k].addr;
+                    /* cmp dword ptr [base+idx+0x1C], 0x002191BF (2199999) */
+                    c[0] = 0x81; c[1] = 0x7C; c[2] = sites[k].is_edx_esi ? 0x32 : 0x01; c[3] = 0x1C;
+                    *(unsigned int *)(c + 4) = 0x002191BFu;
+                    /* jne +7 (skip mov reg, 5; jmp +5) */
+                    c[8] = 0x75; c[9] = 0x07;
+                    /* mov edx/ecx, 5 */
+                    c[10] = sites[k].is_edx_esi ? 0xBA : 0xB9;
+                    *(unsigned int *)(c + 11) = 5u;
+                    /* jmp +5 (skip original movsx) */
+                    c[15] = 0xEB; c[16] = 0x05;
+                    /* original 5-byte movsx */
+                    for (j = 0; j < 5; j++) c[17 + j] = sites[k].exp[j];
+                    /* jmp back to site + 5 */
+                    c[22] = 0xE9;
+                    *(unsigned int *)(c + 23) = (unsigned int)((sites[k].addr + 5u) - (unsigned int)(c + 27));
+
+                    if (VirtualProtect(p, 5, PAGE_EXECUTE_READWRITE, &op)) {
+                        p[0] = 0xE9;
+                        *(unsigned int *)(p + 1) = (unsigned int)((unsigned int)c - (sites[k].addr + 5u));
+                        VirtualProtect(p, 5, op, &op);
+                    }
+                }
+                FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+                write_log("[KR_JackspotLimitFix] OK: 5/5 KR DLC5 EasyDrive/HUD badge hooks installed!\r\n");
+            }
+        } else {
+            write_log("[KR_JackspotLimitFix] WARN: KR badge hook signature mismatch; skipped.\r\n");
+        }
+    }
+
+    /* Phase 4: Keep all 18 KR Jackspots at EA's exact w[8] = 0x2003c (so ALL 18 3D parked cars spawn!),
+     * while hooking LiveMapManager's IsDLC(PackID) filter at 0x008176CF so PackID == 2199999 (0x002191BF)
+     * returns al = 0 (draws on Full Map + Minimap). All 93 EA vanilla + DLC1-4 cars untouched! */
+    {
+        static const unsigned char expM[6] = { 0x50, 0xE8, 0x3B, 0xC5, 0xE2, 0xFF };
+        int matchM = 1, k;
+        for (k = 0; k < 6; k++) {
+            if (((volatile unsigned char *)0x008176CFu)[k] != expM[k]) matchM = 0;
+        }
+        if (matchM) {
+            unsigned char *cM = (unsigned char *)VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+            if (cM) {
+                DWORD op = 0;
+                unsigned char *p = (unsigned char *)0x008176CFu;
+                /* cmp eax, 0x002191BF (KR ADD-ON PACK 2199999) */
+                cM[0] = 0x3D; *(unsigned int *)(cM + 1) = 0x002191BFu;
+                /* jne +7 (skip xor al, al; jmp 0x008176D5) */
+                cM[5] = 0x75; cM[6] = 0x07;
+                /* xor al, al */
+                cM[7] = 0x30; cM[8] = 0xC0;
+                /* jmp 0x008176D5 */
+                cM[9] = 0xE9; *(unsigned int *)(cM + 10) = (unsigned int)(0x008176D5u - (unsigned int)(cM + 14));
+                /* orig: push eax; mov eax, 0x00643C10; call eax; jmp 0x008176D5 */
+                cM[14] = 0x50;
+                cM[15] = 0xB8; *(unsigned int *)(cM + 16) = 0x00643C10u;
+                cM[20] = 0xFF; cM[21] = 0xD0;
+                cM[22] = 0xE9; *(unsigned int *)(cM + 23) = (unsigned int)(0x008176D5u - (unsigned int)(cM + 27));
+
+                if (VirtualProtect(p, 6, PAGE_EXECUTE_READWRITE, &op)) {
+                    p[0] = 0xE9;
+                    *(unsigned int *)(p + 1) = (unsigned int)((unsigned int)cM - (0x008176CFu + 5u));
+                    p[5] = 0x90;
+                    VirtualProtect(p, 6, op, &op);
+                }
+                FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+                write_log("[KR_JackspotLimitFix] OK: LiveMapManager 0x3c KR Full Map hook installed!\r\n");
+            }
+        } else {
+            write_log("[KR_JackspotLimitFix] WARN: LiveMapManager 0x8176CF mismatch; skipped.\r\n");
+        }
+    }
     return 0;
 }
 

@@ -29,6 +29,10 @@ All **6 downloaded community car mods** are injected into the **6 unused/cut veh
 
 ### Visual Proof
 
+| **EasyDrive `KR` White Badge** (Right Below Untouched EA `Diablo SV`!) | **3D `McLaren P1` + Logo + `Lamborghini Revuelto`** (Open Street!) |
+| :---: | :---: |
+| ![KR White Badge in EasyDrive](assets/screenshots/kr_white_badge_easydrive.jpg) | ![McLaren P1 and Revuelto 3D](assets/screenshots/mclaren_p1_revuelto_3d_open_road.jpg) |
+
 | `EASYDRIVE → CHANGE CAR`: Lamborghini Revuelto + Unique Green Bars | `EASYDRIVE`: All 3 Jackspot Slots Live (`201` Total!) |
 | :---: | :---: |
 | ![Revuelto EasyDrive](assets/screenshots/revuelto_easydrive_change_car.jpg) | ![Revuelto 3 Jackspots](assets/screenshots/revuelto_jackspots_3slots.jpg) |
@@ -64,16 +68,17 @@ All **6 downloaded community car mods** are injected into the **6 unused/cut veh
 tcc.exe -shared -o "<GAME_DIR>\scripts\KR_JackspotLimitFix.asi" asi\KR_JackspotLimitFix.c -lkernel32 -luser32
 ```
 
-### 2. Full Map & Minimap Visibility (`LiveMapManager 0x00817500` → `u[4] = 0x2004e`)
-- Even with `201` Jackspots working in EasyDrive & in-world, add-on Jackspots were initially invisible on **`MAP → JACK SPOTS`**!
-- Disassembling `LiveMapManager` (`0x00817500` / `0x00817e50..0x00817ea0`) and `CollectablesManager` (`0x006fa530` / `0x006fa600` / `0x006fd0a0`) revealed the exact filter:
-  - `0x00817e50 / 0x00817e60` (`0x3c`) draws base-game Jackspots and **explicitly skips** any car with `IsDLC == True` (`0x008176d7`).
-  - `0x00817e70..0x00817ea0` draws DLC1–DLC4 Jackspots by matching `BoxTrigger.u[4] & 0xFF` against `0x42 / 0x45 / 0x4b / 0x4e`.
-- Setting our 18 add-on Jackspots' `w8` trigger type in `HAWAII/TRIGGERS.BNDL` to **`u[4] = 0x2004e`** (matching `Pack[5].w[10] = 0x10004` → bucket `0x15`) makes **all 18 add-on Jackspots appear immediately on the Full Map & Minimap**!
+### 2. Full Map (`0x008176CF`) + White `KR` EasyDrive Badge (`2092095.BNDL` `"DLC5"`)
+- Inspecting all **183/183** vanilla+DLC EA Jackspots proved that **100%** use `w[8] = 0x2003c` (changing `w[8]` to `0x2004e` reveals pins on the Full Map but **breaks 3D parked car spawning**!).
+- Furthermore, setting `Pack[5].Release = 5` crashes at `0x006F32E1` (`imul eax, eax, 0xf4` into a 5-slot stack array).
+- **Clean In-Memory Solution in [`asi/KR_JackspotLimitFix.c`](asi/KR_JackspotLimitFix.c) (zero EA DLC1–4 edits!):**
+  - Keep `w[8] = 0x2003c` (90° rotated, EA-exact dims) and `Pack[5].w[10] = 0x10004` (`Release = 4`).
+  - **5 EasyDrive/HUD Badge Hooks** (`0x007037C8`, `0x007EFC62`, `0x007EFF82`, `0x007F017E`, `0x007F0469`): pass `5` (`"DLC5"` → **`2092095.BNDL` crisp white `KR`**) **only** when `PackID == 2199999` (`0x002191BF`).
+  - **LiveMapManager Hook** (`0x008176CF`): returns `IsDLC = 0` **only** for `PackID == 2199999`, so all **18 add-on `0x2003c` Jackspots** appear on **Full Map (`MAP → JACK SPOTS`) & Minimap** (`mapKR = 36 = 18 × 2`) **AND** all 3D parked cars spawn underneath their floating logos!
 
-### 3. Open-Road Placement (`S3 0x10204`) + True 3-Distinct-Districts + ReShade `d3d11.dll` Fix
-- **Open-Road Placement:** Race triggers (`0x7`/`0x1f`) can sit under bridge pillars or in front of `RESTRICTED AREA` gates. Sourcing coordinates exclusively from **`TRIGGERS.BNDL` Section 3 (`S3`, type `0x10204` = 2,518 Criterion Car Respawn Points)** guarantees wide-open, flat, paved public Fairhaven roads (`95m–317m` from any EA car, `≥ 320m` between add-on spots).
-- **Exact UTF-16LE District Decoding:** `UI/LANGUAGE/0001.BNDL` stores `(byte_offset, char_length)` **8-byte pairs** at `off_off` (`49744`). Multiple distinct numeric `District IDs` share the same English display name (e.g., `CALLAHAN INDUSTRIAL`). Filtering by the **decoded UTF-16LE display name** guarantees every add-on car has **3 genuinely different Fairhaven districts** in EasyDrive.
+### 3. Open `Auto Repair` Placement (`0x20034`, `+5.5m` Curb Offset) + ReShade `d3d11.dll` Fix
+- **Open Sunlit Lots (Zero `0x1f` Traps):** Criterion's `0x1f` Freeburn markers can sit behind `RESTRICTED AREA` gates, inside construction pipes (`ONSLOW CONSTRUCTION`), or dark tunnels. Sourcing coordinates from **`0x20034` Auto Repair forecourts** (`car_y = py - sy/2 + 1.15`) with a **`+5.5m` sideways curb offset** (`px + uz * 5.5, pz - ux * 5.5`) places cars cleanly on open sunlit concrete away from the double yellow line (`≥ 25m` from any EA car, `≥ 140m` apart).
+- **Exact UTF-16LE District Decoding:** `UI/LANGUAGE/0001.BNDL` stores `(byte_offset, char_length)` **8-byte pairs** at `off_off` (`49744`). Filtering by the **decoded UTF-16LE display name** guarantees every add-on car has **3 genuinely different Fairhaven districts** in EasyDrive.
 - **ReShade + EA App Overlay Deadlock Fix:** Running ReShade as `dxgi.dll` alongside Ultimate ASI Loader (`dinput8.dll`) and EA App In-Game Overlay (`IGO32.dll`) triggers a Windows Loader Lock deadlock at `~39 MB` (`ReShade.log` stops at `Installing delayed hooks for dinput8.dll`). Renaming ReShade from `dxgi.dll` → **`d3d11.dll`** eliminates the deadlock 100%!
 
 ---
@@ -93,7 +98,7 @@ tcc.exe -shared -o "<GAME_DIR>\scripts\KR_JackspotLimitFix.asi" asi\KR_JackspotL
 - [`asi/KR_JackspotLimitFix.c`](asi/KR_JackspotLimitFix.c) — Clean-room C runtime ASI patcher (`226/226` verified sites, expands `HSMBehaviourCarSwapLogic` `0x74D0 → 0xB4D0` for up to 286 Jackspots).
 - [`docs/NFS_MW2012_Architecture_and_DB_Design.md`](docs/NFS_MW2012_Architecture_and_DB_Design.md) — Complete BND2 spec, ER diagram, `GAMEPLAY.BNDL` tables, `TRIGGERS.BNDL` `S3` + spatial grid, `HSMBehaviourCarSwapLogic` & `LiveMapManager` memory layouts.
 - [`docs/NFS_MW2012_Addon_Car_Experiment_Log.md`](docs/NFS_MW2012_Addon_Car_Experiment_Log.md) — Complete chronological lab log (`Exp #0` → `Exp #14e` World-First Breakthrough).
-- [`scripts/`](scripts/) — Sanitized Python builders (`build_all_6_addons_v2.py`, `apply_exp11_full_ecosystem.py`, `apply_exp12_kr_edition.py`, `apply_exp13_all6_kr.py`, `apply_exp14c_ui_kr_badge_all28.py`, `apply_exp14e_full_map_and_s3_open_roads.py`).
+- [`scripts/`](scripts/) — Sanitized Python builders (`build_all_6_addons_v2.py`, `apply_exp11_full_ecosystem.py`, `apply_exp12_kr_edition.py`, `apply_exp13_all6_kr.py`, `apply_exp14c_ui_kr_badge_all28.py`, `apply_exp14e_full_map_and_s3_open_roads.py`, `apply_exp15b_open_repairs.py`).
 - [`research/`](research/) — Read-only RE, verification, spatial-grid, and crash-dump analysis scripts.
 - [`assets/`](assets/) — Custom `KR` badge (`kr_32x32.png`, `kr_preview_red.png`) and verified in-game screenshots.
 
