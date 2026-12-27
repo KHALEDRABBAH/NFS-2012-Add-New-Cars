@@ -20,12 +20,12 @@ All **6 downloaded community car mods** are injected into the **6 unused/cut veh
 
 | Add-On Car (Cut Slot ID) | Brand | Year | HP | Top Speed (Stock / Pro / NOS) | Unique `HandlingBehaviour` RID | 3 Distinct Open-Road Fairhaven Districts (`S3 0x10204`) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Lamborghini Revuelto** (`1085448`) | LAMBORGHINI | 2024 | 1001 | 225 / 242 / 268 mph | `0x86d75798` | `MCCLANE` • `BELTWAY CENTRAL` • `CALLAHAN INDUSTRIAL` |
-| **Koenigsegg Agera RS** (`1097663`) | KOENIGSEGG | 2017 | 1341 | 268 / 278 / 292 mph | `0xb1f4892d` | `HUGHES PARK` • `MCCLANE` • `BELTWAY CENTRAL` |
-| **McLaren P1** (`1160687`) | MCLAREN | 2013 | 903 | 218 / 238 / 262 mph | `0x71c5160d` | `MCCLANE` • `DOWNTOWN` • `FAIRHAVEN CENTRAL` |
-| **Ferrari 296 GTB** (`1097968`) | FERRARI | 2022 | 819 | 208 / 226 / 252 mph | `0x3ff1f11d` | `HUGHES PARK` • `FAIRHAVEN CENTRAL` • `DOWNTOWN` |
-| **Nissan GT-R Nismo** (`1085089`) | NISSAN | 2024 | 600 | 206 / 222 / 246 mph | `0x384324d7` | `MCCLANE` • `HUGHES PARK` • `BELTWAY CENTRAL` |
-| **Toyota Supra** (`1644846`) | TOYOTA | 2020 | 480 | 182 / 205 / 232 mph | `0x832a27c5` | `HUGHES PARK` • `MCCLANE` • `BELTWAY EAST` |
+| **Lamborghini Revuelto** (`1085448`) | LAMBORGHINI | 2024 | 1001 | 225 / 242 / 268 mph | `0x86d75798` | `MCCLANE` • `HUGHES PARK` • `BELTWAY CENTRAL` |
+| **Koenigsegg Agera RS** (`1097663`) | KOENIGSEGG | 2017 | 1341 | 268 / 278 / 292 mph | `0xb1f4892d` | `HUGHES PARK` • `MCCLANE` • `BELTWAY EAST` |
+| **McLaren P1** (`1160687`) | MCLAREN | 2013 | 903 | 218 / 238 / 262 mph | `0x71c5160d` | `MCCLANE` • `BELTWAY CENTRAL` • `HUGHES PARK` |
+| **Ferrari 296 GTB** (`1097968`) | FERRARI | 2022 | 819 | 208 / 226 / 252 mph | `0x3ff1f11d` | `HUGHES PARK` • `BURNETT PLACE DOWNTOWN` • `MCCLANE` |
+| **Nissan GT-R Nismo** (`1085089`) | NISSAN | 2024 | 600 | 206 / 222 / 246 mph | `0x384324d7` | `MCCLANE` • `DOWNTOWN` • `BELTWAY WEST` |
+| **Toyota Supra** (`1644846`) | TOYOTA | 2020 | 480 | 182 / 205 / 232 mph | `0x832a27c5` | `BELTWAY CENTRAL` • `FAIRHAVEN CENTRAL` • `BURNETT PLACE DOWNTOWN` |
 
 ### Visual Proof
 
@@ -37,7 +37,7 @@ All **6 downloaded community car mods** are injected into the **6 unused/cut veh
 | :---: | :---: |
 | ![Revuelto EasyDrive](assets/screenshots/revuelto_easydrive_change_car.jpg) | ![Revuelto 3 Jackspots](assets/screenshots/revuelto_jackspots_3slots.jpg) |
 
-| Full Map (`MAP → JACK SPOTS`): All 18 Add-On Jackspots Live (`0x2004e`) | In-World Swap & Milestone: `McLaren P1` (`CARS DRIVEN 10/11`) |
+| Full Map (`MAP → JACK SPOTS`): All 18 Add-On Jackspots Live (`0x2003c` + `0x008176CF` Hook) | In-World Swap & Milestone: `McLaren P1` (`CARS DRIVEN 10/11`) |
 | :---: | :---: |
 | ![Full Map Live](assets/screenshots/full_map_jackspots_live.jpg) | ![McLaren P1 Milestone](assets/screenshots/mclaren_p1_driven_milestone.jpg) |
 
@@ -74,10 +74,11 @@ tcc.exe -shared -o "<GAME_DIR>\scripts\KR_JackspotLimitFix.asi" asi\KR_JackspotL
 - **Clean In-Memory Solution in [`asi/KR_JackspotLimitFix.c`](asi/KR_JackspotLimitFix.c) (zero EA DLC1–4 edits!):**
   - Keep `w[8] = 0x2003c` (90° rotated, EA-exact dims) and `Pack[5].w[10] = 0x10004` (`Release = 4`).
   - **5 EasyDrive/HUD Badge Hooks** (`0x007037C8`, `0x007EFC62`, `0x007EFF82`, `0x007F017E`, `0x007F0469`): pass `5` (`"DLC5"` → **`2092095.BNDL` crisp white `KR`**) **only** when `PackID == 2199999` (`0x002191BF`).
-  - **LiveMapManager Hook** (`0x008176CF`): returns `IsDLC = 0` **only** for `PackID == 2199999`, so all **18 add-on `0x2003c` Jackspots** appear on **Full Map (`MAP → JACK SPOTS`) & Minimap** (`mapKR = 36 = 18 × 2`) **AND** all 3D parked cars spawn underneath their floating logos!
+  - **LiveMapManager + Map Pin Hooks** (`0x008176CF`, `0x006FFCAD`): returns `IsDLC = 0` **only** for `PackID == 2199999` (so all **18 add-on `0x2003c` Jackspots** appear on Full Map & Minimap AND spawn 3D parked cars!), and returns custom white **`KR` Map Pin `WidgetID = 2241205`** (`0x002232B5` → `2241199 → 2241192 → 2211199` `32×32 DXT5`, cloned into all 5 `UIScreen` bundles with `POIDisplayScript` expanded `32 → 33`, zero edits to EA's `2211118`!).
 
 ### 3. Open `Auto Repair` Placement (`0x20034`, `+5.5m` Curb Offset) + ReShade `d3d11.dll` Fix
-- **Open Sunlit Lots (Zero `0x1f` Traps):** Criterion's `0x1f` Freeburn markers can sit behind `RESTRICTED AREA` gates, inside construction pipes (`ONSLOW CONSTRUCTION`), or dark tunnels. Sourcing coordinates from **`0x20034` Auto Repair forecourts** (`car_y = py - sy/2 + 1.15`) with a **`+5.5m` sideways curb offset** (`px + uz * 5.5, pz - ux * 5.5`) places cars cleanly on open sunlit concrete away from the double yellow line (`≥ 25m` from any EA car, `≥ 140m` apart).
+- **Open Sunlit Lots (Zero `0x1f` Traps):** Criterion's `0x1f` Freeburn markers can sit behind `RESTRICTED AREA` gates, inside construction pipes (`ONSLOW CONSTRUCTION`), or dark tunnels. Sourcing coordinates from **`0x20034` Auto Repair forecourts** (`sy >= 6.7m`, `car_y = py - sy/2 + 1.15`) with a **`+5.5m` sideways curb offset** (`px + uz * 5.5, pz - ux * 5.5`) places cars cleanly on open sunlit concrete away from the double yellow line (`≥ 33m` from any EA car, `≥ 140m` apart).
+- **14/14 Language Files (`0001..0014.BNDL`):** All 9 custom strings (`KR ADD-ON PACK`, 6 car names, `FERRARI`, `TOYOTA`) are patched identically across all 14 language bundles using UTF-16LE `(byte_offset, char_length)` pairs with `0` EA string collisions.
 - **Exact UTF-16LE District Decoding:** `UI/LANGUAGE/0001.BNDL` stores `(byte_offset, char_length)` **8-byte pairs** at `off_off` (`49744`). Filtering by the **decoded UTF-16LE display name** guarantees every add-on car has **3 genuinely different Fairhaven districts** in EasyDrive.
 - **ReShade + EA App Overlay Deadlock Fix:** Running ReShade as `dxgi.dll` alongside Ultimate ASI Loader (`dinput8.dll`) and EA App In-Game Overlay (`IGO32.dll`) triggers a Windows Loader Lock deadlock at `~39 MB` (`ReShade.log` stops at `Installing delayed hooks for dinput8.dll`). Renaming ReShade from `dxgi.dll` → **`d3d11.dll`** eliminates the deadlock 100%!
 
@@ -86,7 +87,7 @@ tcc.exe -shared -o "<GAME_DIR>\scripts\KR_JackspotLimitFix.asi" asi\KR_JackspotL
 ## 🧠 The 5 Mandatory `VEH_*_HI/LO.BNDL` Invariants (Proven on 93/93 EA Cars)
 
 1. **5 Unimported Roots:** `(ID, 0x01010001)` (`_HI` Graphics) / `(ID, 0x01020001)` (`_LO`), `(crc32("<ID>_vehiclesound"), 0)` (`_HI`), `(crc32("<ID>_competitorsound"), 0)` (`_HI/_LO`), `(ID, 0x01000000)` (`VehicleComponent`), `(ID, 0x01000002)` (`RaceCarPhysicalDefinition`).
-2. **Zero Global `ResourceManager` RAM Collisions (`SAME_RID_DIFF_DATA = 0`):** Upward-closed DAG re-hashing of every colliding resource including `HandlingBehaviour` + McLaren `0x501` 7-digit ASCII decimal string references to `0x0b3` spoiler clips (`0x007475ED` @ 120 mph).
+2. **Zero Global `ResourceManager` RAM Collisions (`SAME_RID_DIFF_DATA = 0`, `HI-vs-LO = 0`):** Upward-closed DAG re-hashing of every colliding resource across all **209 `VEH_*.BNDL` files** (including intra-car `_HI` vs `_LO` conflicts like `0x51` Renderables and `0x1`/`0x2` Material/Texture chains!), plus McLaren `0x501` 7-digit ASCII decimal string references to `0x0b3` spoiler clips (`0x007475ED` @ 120 mph).
 3. **Strict 64-bit Ascending Sort Inside All 4 Sub-Bundle Groups (`0, 256, 512, 768`)** (`g_viols = 0`).
 4. **Contiguous `sec0` & `sec1` Packing** (`off0_bw = 0, off1_bw = 0, gaps = 0`, prevents `0x00AD2AB1`).
 5. **Zero-Shift Section Boundaries (`delta = 0`)** (`zlib` level 9 + zero padding, prevents `0x006d2a8d`).
@@ -109,5 +110,6 @@ tcc.exe -shared -o "<GAME_DIR>\scripts\KR_JackspotLimitFix.asi" asi\KR_JackspotL
 المشروع ده بيوثّق **إنجاز هندسي أول من نوعه في تاريخ لعبة Need for Speed: Most Wanted (2012)**: إضافة **6 عربيات جديدة كـ True Add-on (بدون استبدال ولا عربية من الـ 93 عربية الرسمية بتاعة EA!)** شغالة بالكامل كأنها DLC رسمي:
 - ✅ **كسر قيد الـ 185 Jackspot الصلب** داخل `HSMBehaviourCarSwapLogic` (`0x74D0 → 0xB4D0`) عبر أداة مفتوحة المصدر [`KR_JackspotLimitFix.c`](asi/KR_JackspotLimitFix.c) (`226/226` موقع متحقق في الرام — بدون تعديل `NFS13.exe` على الهارد!) لرفع الحد الأقصى إلى **286 Jackspot (34 عربية إضافية × 3)**.
 - ✅ **ظهور الـ 6 عربيات في `EASYDRIVE → CHANGE CAR`** مع **18 موقع Jackspot حقيقي (`201` إجمالي)**، كل عربية في **3 أحياء مختلفة بالاسم الفعلي** على **شوارع أسفلت مفتوحة ومستوية 100%** (`S3 0x10204`) بعيدة `95m–317m` عن أي عربية EA!
-- ✅ **ظهور الـ 18 Jackspot على الخريطة الكاملة (`MAP → JACK SPOTS`) والـ Minimap** بعد اكتشاف فلتر `LiveMapManager (0x00817ea0)` وضبط نوع الـ Trigger على **`0x2004e`**.
+- ✅ **ظهور الـ 18 Jackspot على الخريطة الكاملة (`MAP → JACK SPOTS`) والـ Minimap** عبر `LiveMapManager (0x008176CF)` مع إبقاء `w[8] = 0x2003c` (عشان كل العربيات الـ 3D ترسبن تحت اللوجو!) + **أيقونة `KR` البيضاء المخصصة على الخريطة (`0x006FFCAD → 2241205`)** دون لمس أي ملف من أيقونات EA الرسمية (`2211118`).
+- ✅ **صفر تعارضات عالمية أو بين `_HI` و `_LO` (`0` من `209` ملف `VEH_*.BNDL`)** + تحديث **14/14 ملف لغة (`0001..0014.BNDL`)** + **18 موقف `Auto Repair` مفتوح بارتفاع `sy ≥ 6.7m`** وإزاحة `+5.5m` للرصيف بعيد عن نص الشارع!
 - ✅ **مواصفات وفيزياء قيادة (`HandlingBehaviour`) مستقلة + 8 سباقات وتطويرات لكل عربية + أسماء وماركات حقيقية + حل تعارض `ReShade (d3d11.dll)` مع EA Overlay — وصفر كراش!**

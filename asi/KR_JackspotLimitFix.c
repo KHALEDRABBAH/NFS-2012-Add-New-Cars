@@ -441,6 +441,57 @@ static DWORD WINAPI PatchThread(LPVOID param) {
             write_log("[KR_JackspotLimitFix] WARN: LiveMapManager 0x8176CF mismatch; skipped.\r\n");
         }
     }
+
+    /* Phase 5: Custom white KR Map Pin icon (WidgetID 2241205 / 0x002232B5 -> 2241199 -> 2241192 -> 2211199 DXT5)
+     * in all 5 UIScreen bundles (371621, 2173025, 371670, 371678, 604153).
+     * Hooks 0x006FFCAD (5 bytes: movsx eax, word ptr [eax+ecx+0x28]) ONLY when PackID == 2199999 (0x002191BF),
+     * writing 0x002232B5 directly to out_ptr ([esp+0x1C]) and returning cleanly.
+     * Official EA DLC1-4 Map Pins (including 2241165 / 2211118) remain 100% untouched! */
+    {
+        static const unsigned char expP[5] = { 0x0F, 0xBF, 0x44, 0x08, 0x28 };
+        int matchP = 1, k;
+        for (k = 0; k < 5; k++) {
+            if (((volatile unsigned char *)0x006FFCADu)[k] != expP[k]) matchP = 0;
+        }
+        if (matchP) {
+            unsigned char *cP = (unsigned char *)VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+            if (cP) {
+                DWORD op = 0;
+                unsigned char *p = (unsigned char *)0x006FFCADu;
+                /* [0..7]   cmp dword ptr [eax+ecx+0x1C], 0x002191BF (KR ADD-ON PACK 2199999) */
+                cP[0] = 0x81; cP[1] = 0x7C; cP[2] = 0x08; cP[3] = 0x1C;
+                *(unsigned int *)(cP + 4) = 0x002191BFu;
+                /* [8..9]   jne +0x14 (to [30]) */
+                cP[8] = 0x75; cP[9] = 0x14;
+                /* [10..13] mov eax, dword ptr [esp+0x1C] (out_ptr) */
+                cP[10] = 0x8B; cP[11] = 0x44; cP[12] = 0x24; cP[13] = 0x1C;
+                /* [14..19] mov dword ptr [eax], 0x002232B5 (KR Map Pin WidgetID 2241205) */
+                cP[14] = 0xC7; cP[15] = 0x00;
+                *(unsigned int *)(cP + 16) = 0x002232B5u;
+                /* [20..23] pop edi; pop esi; pop ebp; pop ebx */
+                cP[20] = 0x5F; cP[21] = 0x5E; cP[22] = 0x5D; cP[23] = 0x5B;
+                /* [24..26] add esp, 8 */
+                cP[24] = 0x83; cP[25] = 0xC4; cP[26] = 0x08;
+                /* [27..29] ret 0x10 */
+                cP[27] = 0xC2; cP[28] = 0x10; cP[29] = 0x00;
+                /* [30..34] orig: movsx eax, word ptr [eax+ecx+0x28] */
+                cP[30] = 0x0F; cP[31] = 0xBF; cP[32] = 0x44; cP[33] = 0x08; cP[34] = 0x28;
+                /* [35..39] jmp 0x006FFCB2 */
+                cP[35] = 0xE9;
+                *(unsigned int *)(cP + 36) = (unsigned int)(0x006FFCB2u - (unsigned int)(cP + 40));
+
+                if (VirtualProtect(p, 5, PAGE_EXECUTE_READWRITE, &op)) {
+                    p[0] = 0xE9;
+                    *(unsigned int *)(p + 1) = (unsigned int)((unsigned int)cP - (0x006FFCADu + 5u));
+                    VirtualProtect(p, 5, op, &op);
+                }
+                FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+                write_log("[KR_JackspotLimitFix] OK: KR white Map Pin hook (0x006FFCAD -> 2241205) installed!\r\n");
+            }
+        } else {
+            write_log("[KR_JackspotLimitFix] WARN: Map Pin 0x006FFCAD mismatch; skipped.\r\n");
+        }
+    }
     return 0;
 }
 
