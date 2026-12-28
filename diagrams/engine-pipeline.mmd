@@ -1,0 +1,21 @@
+flowchart TD
+    subgraph BUILD["Offline Build Pipeline (Python + Backups)"]
+        B1["1. build_all_6_addons_v2.py\n5 unimported roots + DAG re-hash"]
+        B2["2. fix_hi_lo_collisions.py\n52 -> 0 HI-vs-LO diffs (209 VEH files)"]
+        B3["3. apply_exp11..13 + patch_all_languages.py\nEcosystem + HandlingBehaviour + 14/14 languages"]
+        B4["4. apply_exp14c_ui_kr_badge_all28.py\nDLC5 white KR badge in 28 UIImagePalettes"]
+        B5["5. apply_exp17_red_pin_and_yards.py\n18x12 red KR DXT5 + 18 off-road 0x30 yards"]
+        B1 --> B2 --> B3 --> B4 --> B5
+    end
+
+    subgraph RUNTIME["Runtime In-Memory Pipeline (KR_JackspotLimitFix.asi)"]
+        R0["Wait for unpacked NFS13.exe v1.5.0.0\n(poll core signatures up to 30s)"]
+        R1["Phase 1-2: Verify & shift 226/226 sites\nHSMBehaviourCarSwapLogic 0x74D0 -> 0xB4D0"]
+        R2["Phase 3: 5 EasyDrive/HUD badge hooks\nPackID 2199999 -> DLC5 (2092095.BNDL)"]
+        R3["Phase 4a: LiveMapManager 0x008176CF\nIsDLC=0 + g_curIsKR=1 (keep w8=0x2003c)"]
+        R4["Phase 4b: LiveMapManager 0x008177E7\nClone MapMarkerDef (+0x20/+0x24 = 0x2232B5)"]
+        R5["Phase 5: Minimap resolver 0x006FFCAD\nReturn WidgetID 2241205 (red KR pin)"]
+        R0 --> R1 --> R2 --> R3 --> R4 --> R5
+    end
+
+    B5 -. "Modified local bundles" .-> RUNTIME

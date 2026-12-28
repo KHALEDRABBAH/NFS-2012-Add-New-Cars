@@ -1,0 +1,36 @@
+name: Showcase Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Markdown links, images, alt text, and sizes
+        run: python scripts/validate_showcase.py --repo .
+
+      - name: Syntax-check Python scripts
+        run: python -m compileall -q scripts research
+
+      - name: Verify no copyrighted or binary game files are tracked
+        run: |
+          if git ls-files | grep -E '\.(BNDL|bndl|exe|dll|asi|NFS13Save|dmp|mp4|sps)$'; then
+            echo "ERROR: Forbidden game/binary file tracked in git!"
+            exit 1
+          fi
+          echo "OK: Zero forbidden game/binary files tracked."

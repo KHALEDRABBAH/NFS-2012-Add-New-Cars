@@ -1,0 +1,28 @@
+name: Bug Report
+description: Report a bug in KR_JackspotLimitFix.c, Python bundle scripts, or documentation.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please **do not** attach copyrighted EA files (`.BNDL`, `.exe`, `.dll`, `.asi`, `.NFS13Save`, `.dmp`, or gameplay videos).
+  - type: input
+    id: game-version
+    attributes:
+      label: Game Build / Platform
+      description: Confirm your legitimate NFS13.exe version (only PC v1.5.0.0 is supported).
+      placeholder: "PC EA App v1.5.0.0 (timestamp 0x512cfdc3)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue, which car/script/hook was involved, and whether it is reproducible.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant KR_JackspotLimitFix.log excerpt (if applicable)
+      render: text

@@ -1,0 +1,12 @@
+flowchart LR
+    PLAYER["Player\n(Legitimate PC v1.5.0.0 Copy)"]
+    REPO["This Repository\n(Clean-Room C/Python Tools + Docs)"]
+    MODS["Community Vehicle Mods\n(VEH_*_HI/LO.BNDL)"]
+    GAME["NFS13.exe (Untouched on Disk)\n+ Game Bundles (.BNDL)"]
+    ASI["KR_JackspotLimitFix.asi\n(In-Memory Runtime Patch)"]
+
+    REPO -- "Source scripts + C code\n(zero EA assets)" --> PLAYER
+    MODS -- "User-supplied inputs" --> PLAYER
+    PLAYER -- "Runs offline builders\nagainst local backup" --> GAME
+    PLAYER -- "Compiles ASI locally\n(TinyCC x86 / MSVC)" --> ASI
+    ASI -- "Atomic RAM verification\n+ 6-phase hooks" --> GAME

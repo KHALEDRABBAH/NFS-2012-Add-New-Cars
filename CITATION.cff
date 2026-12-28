@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you reference this reverse-engineering documentation or runtime patcher, please cite it using the metadata below."
+title: "NFS Most Wanted (2012) — True Add-On Cars Reverse Engineering"
+type: software
+authors:
+  - alias: KHALEDRABBAH
+repository-code: "https://github.com/KHALEDRABBAH/NFS-2012-Add-New-Cars"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-28"
+keywords:
+  - reverse-engineering
+  - need-for-speed
+  - most-wanted-2012
+  - bnd2
+  - genesys
+  - game-modding

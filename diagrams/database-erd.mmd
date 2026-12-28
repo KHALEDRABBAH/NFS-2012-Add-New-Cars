@@ -1,0 +1,12 @@
+erDiagram
+    VEHICLELIST ||--o{ VEH_BNDL : "loads _HI and _LO"
+    VEHICLELIST }o--|| GAMEPACK : "u11 = PackID (2199999)"
+    VEHICLELIST ||--|| ROLLOUT : "GP[95] default rollout"
+    VEHICLELIST ||--|| GAMEUNLOCK : "GP[279] instant unlock"
+    VEHICLELIST ||--o{ ALLOWED_LIST : "GP[158] 8 races per car"
+    VEHICLELIST ||--o{ CARSWAPSPOT : "GP[138] 3 spots per car"
+    CARSWAPSPOT ||--|| TRIGGERS : "w7/w8/w10 IDs (0x2003c)"
+    TRIGGERS ||--o{ FENCED_YARD : "0x30 gate + 0x7 posts"
+    GAMEPACK ||--|| UI_BADGE : "2092095.BNDL (DLC5)"
+    GAMEPACK ||--|| UI_MAPPIN : "2211199 -> 2241192 -> 2241199"
+    VEHICLELIST }o--|| LANGUAGE : "0001..0014.BNDL UTF-16LE"
